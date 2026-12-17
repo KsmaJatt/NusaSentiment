@@ -1,0 +1,86 @@
+.stApp,[data-testid=stHeader]{background:var(--bg)!important;color:var(--ink)!important}
+[data-testid=stSidebar]{background:var(--surface)!important;border-right:1px solid var(--grid);color:var(--ink)!important}
+.block-container{max-width:1640px;padding:3.7rem 2vw 5rem}
+.stApp{font-family:"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.stApp :is(h1,h2,h3,h4,p,label,summary,li,[data-testid=stMetricValue],button){color:var(--ink)}
+.stApp :is([data-testid=stCaptionContainer] p,[data-testid=stMetricLabel] p,[data-testid=stWidgetLabel] p,small){color:var(--muted)!important;font-size:13px}
+.stApp [data-testid=stHeader] button{color:var(--muted)!important}
+.stApp a{color:var(--blue)}
+.stApp hr{margin:.5rem 0;border-color:var(--grid)}
+.stApp :is(h1,h2,h3){font-family:"Segoe UI",sans-serif!important;letter-spacing:-.025em!important;font-weight:650!important;padding:0!important;margin:0}
+.stApp h1{font-size:22px!important}
+.stApp h3{font-size:18px!important}
+.stApp [data-testid=stMetricValue]{font-size:1.55rem}
+.stApp :is([data-testid=stAlertContainer],details){background:var(--surface);border:1px solid var(--grid)}
+.stApp [data-testid=stAlertContainer] p{font-size:14px}
+.stApp [data-testid=stDataFrame] canvas{filter:var(--canvas)}
+.stApp [data-testid=stPlotlyChart]{background:transparent}
+.stApp [data-testid=stMarkdownContainer] code{background:var(--surface);color:var(--blue)}
+.stApp :is([data-testid=stSelectbox],[data-testid=stTextInput],[data-testid=stMultiSelect],[data-testid=stDateInput],[data-testid=stNumberInput]) :is(input,button,[data-rac],div:not([data-testid])){color:var(--ink);background-color:transparent}
+.stApp :is([data-testid=stSelectbox],[data-testid=stTextInput],[data-testid=stMultiSelect],[data-testid=stDateInput],[data-testid=stNumberInput]) [role=group]{background:var(--surface);border-color:var(--grid)}
+.stApp [data-testid=stDownloadButton] button,.stApp [data-testid=stButtonGroup] button{background:var(--surface);border-color:var(--grid);color:var(--ink)}
+.stApp [data-testid=stButtonGroup] button:is([aria-pressed=true],[data-selected=true],[kind=segmented_controlActive]){background:color-mix(in srgb,var(--up) 16%,var(--surface));border-color:var(--up)}
+.brand{font-weight:700;color:var(--ink);font-size:21px;letter-spacing:-.8px;white-space:nowrap}
+.brand b,.brand svg{color:var(--up)}
+.brand svg{vertical-align:-5px;margin-right:8px}
+.st-key-topline{padding:0 0 12px;border-bottom:1px solid var(--grid)}
+.st-key-topline [data-testid=stCheckbox] p{font-size:14px!important}
+.mast,.facts,.mix{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.meta,.stamp,.facts,.mix{font-size:13px;color:var(--muted)}
+.meta strong{color:var(--ink);margin-right:12px}
+.section{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+[data-testid=stSidebarUserContent]{padding-top:1rem}
+[data-testid=stSidebar] [role=radiogroup]{counter-reset:nav;gap:3px}
+[data-testid=stSidebar] [role=radiogroup] label{display:flex!important;align-items:center;min-width:205px;padding:7px 12px;counter-increment:nav;border-radius:5px}
+[data-testid=stSidebar] [role=radiogroup] label>div>div:first-child{display:none}
+[data-testid=stSidebar] [role=radiogroup] label:before{content:counter(nav,decimal-leading-zero);font:11px Consolas,monospace;margin-right:12px;color:var(--muted)}
+[data-testid=stSidebar] [role=radiogroup] label:hover{background:var(--bg)}
+[data-testid=stSidebar] [role=radiogroup] label:has(input:checked){background:color-mix(in srgb,var(--up) 12%,var(--surface));box-shadow:inset 3px 0 var(--up)}
+[data-testid=stSidebar] [role=radiogroup] label:has(input:checked) p{color:var(--up);font-weight:600}
+[data-testid=stSidebar] [role=radiogroup] label p{font-size:15px}
+[data-testid=stSidebar] [role=radiogroup] label:focus-visible{outline:1px solid var(--up)}
+.st-key-market,.st-key-watch{background:var(--surface);border:1px solid var(--grid);border-radius:9px;padding:16px}
+.st-key-market{gap:9px!important}
+.st-key-watch{gap:4px!important}
+.symbol{font-size:16px;font-weight:700;color:var(--ink)}
+.symbol small{margin-left:8px;font-weight:500}
+.quote{font-size:29px;font-weight:650;letter-spacing:-.7px;line-height:1.45;color:var(--ink)}
+.quote small{font-weight:400;letter-spacing:0}
+.quote span{font-size:17px;letter-spacing:0;margin-left:12px}
+.facts{border-top:1px solid var(--grid);padding-top:12px}
+.facts b,.mix b{color:var(--ink);margin-left:4px}
+[class*="st-key-watch_"]{border-top:1px solid var(--grid);gap:2px!important}
+.st-key-watch button{padding:0 2px!important;min-height:30px}
+.st-key-watch button p{font-size:13px!important;font-weight:650}
+.st-key-watch button:is(:disabled,:hover) p{color:var(--up)!important}
+.watchvalue{font-size:13px;color:var(--ink)}
+.watchvalue b{display:inline-block;min-width:67px;text-align:right;font-weight:500}
+.story{padding:12px 0;border-top:1px solid var(--grid)}
+.story a{display:block;font:500 15px/1.45 "Segoe UI",sans-serif;color:var(--ink)!important;text-decoration:none!important;margin-top:5px}
+.story a:hover{color:var(--up)!important}
+.story a:after{content:' ↗';color:var(--muted)}
+.stamp span{margin-left:10px;font-weight:600}
+.bar{display:flex;gap:2px;height:7px;margin-bottom:12px}
+@media(max-width:760px){
+.block-container{padding:3.6rem 14px 4rem}
+.st-key-market{padding:12px}
+.stApp h1{font-size:19px!important}
+.stApp [data-testid=stMetricValue]{font-size:1.22rem}
+.stApp [data-testid=stHorizontalBlock]:has(> [data-testid=stColumn]:nth-child(3):last-child):has([data-testid=stMetric]){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st-key-tools button{padding:4px 8px}
+}
+.watchhead{font-size:17px;line-height:1.5;font-weight:650;color:var(--ink)}
+.st-key-watch .stamp{margin:3px 0 9px}
+[data-testid=stHeader] svg,[data-testid=stSidebarCollapsedControl] svg,[data-testid=stSidebarCollapseButton] svg{color:var(--muted)!important;fill:currentColor}
+.stApp [data-testid=stIconMaterial]{color:var(--muted)}
+.stApp [data-testid=stSidebarCollapsedControl] button{color:var(--ink)!important;background:var(--surface)}
+.stApp [data-testid=stTextInput] input{background:var(--surface)!important;color:var(--ink)!important;caret-color:var(--up);border:1px solid var(--grid)!important;border-radius:5px}
+.stApp [data-testid=stTextInput] input::placeholder{color:var(--muted)!important}
+.stApp [data-testid=stTextInput] input:focus{border-color:var(--up)!important}
+.stApp button[kind=primary] p{color:#fff!important}
+.stApp .st-key-back_ihsg button,.stApp .st-key-back_ihsg button p{color:var(--up)!important;font-weight:600}
+[data-testid=stSidebar] [data-testid=stPopover] button,[data-testid=stSidebar] button[aria-haspopup=dialog]{background:var(--bg)!important;border:1px solid var(--grid)!important}
+[data-testid=stSidebar] [data-testid=stPopover] button p,[data-testid=stSidebar] button[aria-haspopup=dialog] p{color:var(--down)!important}
+[data-testid=stPopoverBody]{background:var(--surface)!important;color:var(--ink)!important}
+[data-testid=stPopoverBody] p{color:var(--ink)!important}
+[data-testid=stPopoverBody] button[kind=primary] p{color:white!important}

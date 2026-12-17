@@ -1,0 +1,51 @@
+# NusaSentiment
+
+Indonesian-language Streamlit dashboard and reproducible Python research workflow for news tone and IDX volatility. Explore IHSG and a customizable watchlist starting with ten equities, compare rebased adjusted prices and returns, inspect individual headlines, and export paired five-session volatility forecasts. Compare price-only and sentiment-enhanced five-session direction probabilities in Lab Riset. Experimental research only.
+
+## Run locally
+
+Use Python 3.11 from the repository root. PowerShell example:
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python pipeline.py --refresh
+.venv/Scripts/python research.py
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+For neural scoring, install requirements-ai.txt instead, run python model.py once from the activated environment (~500 MB of weights) and add --ai to the pipeline command before running research.py. Model revision 7074c3266956be9893ac181e834136f026ce733a. Windows shortcuts Start.cmd and Refresh.cmd assume this AI setup. Stop an existing server on port 8501 before restarting. Run Refresh.cmd to perform the same update as the local Windows task. Cloning this project does not install a scheduled task. The original Windows setup runs NusaSentimentDaily at 19:00 Jakarta local time with the signed-in user's limited privileges. StartWhenAvailable is enabled, with two retry attempts spaced 20 minutes apart on failure. Keep the PC online and signed in. Moving this folder requires updating the scheduled action (pythonw.exe in .venv/Scripts, argument daily.py, working directory the project root). Disable it with Disable-ScheduledTask -TaskName NusaSentimentDaily.
+
+The updater admits today's price after 18:00 WIB. It merges relevant ANTARA Bursa, CNBC Market and Google News RSS headlines, scores missing titles locally and rebuilds forecasts. Feed windows are limited and may miss stories during downtime. See data/daily.log and data/status.json. An open dashboard checks for changed snapshots every minute. Pending headlines stay outside session metrics until a later close is available. Open the numbered notebooks in order using the project environment. They read local snapshots and do not require network access.
+
+## Sources and coverage
+
+- Yahoo Finance daily chart data, yfinance fallback. Symbols ^JKSE and BBCA, BBRI, BMRI, BBNI, TLKM, ASII, GOTO, ANTM, ADRO, UNVR with .JK suffix. Start January 2021 or first available date. Historical adjusted values can be revised. See [yfinance use notes](https://github.com/ranaroussi/yfinance).
+- [Tri Agung J., CNBC Indonesia stock news](https://www.kaggle.com/datasets/triagungj/cnbc-indonesia-stock-news-sentiment-dataset), January 2024–March 2025. Keep titles mentioning IHSG or a tracked ticker/alias. Dates have no publication time. Row identifiers link to the dataset, not fabricated article URLs. Supplied sentiment labels are not used.
+- [Muhammad Bayu Anugrah Utama, Mendeley v1](https://doi.org/10.17632/xtckdsgpzt.1), January 28–April 2, 2026. CNBC Indonesia IHSG-tagged articles. Assume WIB. The two archives have different selection rules and a coverage gap. No news observations for 2021–23.
+- [Financial IndoRoBERTa model card](https://huggingface.co/will702/indo-roBERTa-financial-sentiment-v2). Its training data includes the Kaggle corpus. Neural results are retrospective and cannot establish out-of-sample generalization of the text model. The lexicon does not use Kaggle labels.
+
+The two seed archives are static. Daily RSS snapshots supplement them. To add authorized headlines, put UTF-8 CSV at data/extra.csv following sample.csv (fictional, excluded from ingestion by default). Supply market-relevant titles, distinct HTTPS links, and WIB timestamps YYYY-MM-DD HH:MM. Extra rows enter the market pool; ticker matching still applies. Re-run ingestion and research. Exact normalized titles and URLs are deduplicated, earliest first. A source checksum change requires reviewing the new release. Keep snapshots, user labels, and publisher text out of Git and do not redistribute without checking rights.
+
+## Local snapshot and findings
+
+December 17, 2026 build: 2,432 distinct filtered titles, including 1,574 in the IHSG panel across 276 news sessions. Price coverage ends December 16. Individual panels overlap. Not every instrument meets the 20-news-session minimum. TLKM, ASII, ANTM and UNVR have too few sessions for forecasts.
+
+IHSG, all 258 paired test origins, same dates for all models in this build:
+
+| Model | MAE (annualized percentage points) | QLIKE |
+|---|---:|---:|
+| GARCH | 6.658 | 0.557 |
+| GARCH + lexicon | 6.716 | 0.572 |
+| GARCH + IndoRoBERTa | 6.576 | 0.633 |
+
+The neural correction reduced MAE slightly and worsened QLIKE. The lexicon lost on both metrics. These results do not demonstrate a dependable forecasting advantage. See [study notes](RESEARCH.md).
+
+## Deployment
+
+For a future Streamlit Community Cloud deployment select app.py, Python 3.11, requirements.txt. A fresh deployment shows a setup notice until data is provisioned. Arrange a licensed snapshot or authenticated private data bootstrap first. Prefer precomputed neural scores on constrained hosts. Keep credentials and private snapshots outside Git.
+
+## Adding IDX tickers
+
+Run `python catalog.py` on a fresh installation or choose the directory download in the sidebar. The local [IDX-Dataset](https://github.com/Pholenk/IDX-Dataset) snapshot by Bramanditya Adi Prabowo (ODbL) is historical. Type a name fragment, ticker or Yahoo .JK code, select the issuer and confirm. The directory is not a list of currently tradable equities. Only saved tickers are polled by the daily job. Local watch.db stores the selection. If Yahoo fails, the dashboard labels unadjusted archived closes and disables live research forecasts for that instrument. A known issuer without usable prices can still show news. New titles use lexical scores until the daily AI pass. Google News queries cover up to one year on first add, then seven days, subject to feed limits.
