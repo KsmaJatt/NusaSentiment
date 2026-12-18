@@ -182,6 +182,8 @@ with st.sidebar:
     elif not cloud: raw=local_news(raw,s)
     if s!='IHSG':
         st.caption(catalog.get(s,custom.get(s,s)))
+    if s=='CUAN':
+        st.caption('CUAN · Judul disaring berdasarkan konteks Petrindo. Kode saham tidak menambah skor positif. Kata “cuan” yang berarti keuntungan tetap dinilai.')
     if not live and 'ai' not in raw and s in custom:
         st.caption('Leksikon aktif sambil menunggu pemrosesan AI harian.')
     method=st.selectbox('Model sentimen',['ai','lex'] if 'ai' in raw else ['lex'],format_func=lambda m:'IndoRoBERTa' if m=='ai' else 'Leksikon')

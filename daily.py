@@ -41,6 +41,8 @@ def parse(content, match=None):
             yield dict(title=title,url=url,published=stamp)
 
 def news_url(code,name,days=7):
+    if code=='CUAN':
+        code,name='Petrindo','Petrindo Jaya Kreasi'
     query=f'"{code}" OR "{company(name) or code}" when:{days}d'
     return 'https://news.google.com/rss/search?'+urlencode(dict(q=query,hl='id',gl='ID',ceid='ID:id'))
 

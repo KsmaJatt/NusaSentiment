@@ -10,6 +10,7 @@ import streamlit as st
 
 from catalog import company, valid
 from daily import news_url, now, parse
+from issuer import is_petrindo
 from pipeline import lex, price_features
 from prices import fetch
 from research import backtest, latest
@@ -51,7 +52,8 @@ def stories(raw,code,name,rows):
     frame=raw[fields].copy()
     if rows:
         frame=pd.concat([frame,pd.DataFrame(rows)[fields]],ignore_index=True)
-    frame=frame[frame.title.str.contains(pattern)].sort_values('published')
+    keep=frame.title.map(is_petrindo).astype(bool) if code=='CUAN' else frame.title.str.contains(pattern)
+    frame=frame[keep].sort_values('published')
     frame=frame.drop_duplicates('url').drop_duplicates('title').copy()
     frame['symbols']=code
     frame['lex']=frame.title.map(lex).astype(int)

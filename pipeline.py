@@ -5,6 +5,7 @@ import sys
 import requests
 import numpy as np
 import pandas as pd
+from issuer import is_petrindo, sentiment_text
 from prices import DATA,SYMBOLS,refresh
 from catalog import DEFAULTS,saved,company
 
@@ -15,7 +16,7 @@ POS=set('menguat naik melesat terbang meroket hijau untung laba rebound pulih po
 NEG=set('ambruk anjlok merah turun longsor jeblok rugi melemah negatif koreksi rontok lesu jatuh terjun ambles terkoreksi tertekan merosot bearish'.split())
 
 def lex(text):
-    words=re.findall(r'\w+',text.lower())
+    words=re.findall(r'\w+',sentiment_text(text).lower())
     return int(np.sign(sum((w in POS)-(w in NEG) for w in words)))
 
 BASE_ALIASES=ALIASES.copy()
@@ -30,7 +31,7 @@ def reload_aliases():
 reload_aliases()
 
 def mentions(text):
-    return ','.join(s for s,a in ALIASES.items() if re.search(rf'\b({s}|{a})\b',text,re.I))
+    return ','.join(s for s,a in ALIASES.items() if (is_petrindo(text) if s=='CUAN' else re.search(rf'\b({s}|{a})\b',text,re.I)))
 
 def clean(d):
     d=d.dropna(subset=['title','url','published']).copy()
@@ -87,19 +88,23 @@ def merge_articles(d,ai):
         d=pd.concat([d,pd.read_parquet(extra_path)],ignore_index=True)
     n=clean(d)
     cache=DATA/'scores.parquet'
+    model_titles=n.title.map(sentiment_text)
+    if cache.exists():
+        previous=pd.read_parquet(cache).set_index('title')
+        inputs=previous['model_input'] if 'model_input' in previous else previous.index.to_series()
+        n['ai']=n.title.map(previous.ai).where(model_titles.eq(n.title.map(inputs)))
     if ai:
         from model import predict
-        previous=pd.read_parquet(cache).set_index('title').ai if cache.exists() else pd.Series(dtype=float)
-        n['ai']=n.title.map(previous)
+        if 'ai' not in n:
+            n['ai']=np.nan
         missing=n.ai.isna()
         if missing.any():
-            n.loc[missing,'ai']=predict(n.loc[missing,'title'].tolist())
+            n.loc[missing,'ai']=predict(model_titles[missing].tolist())
         n['ai']=n.ai.astype(int)
-        n[['title','ai']].to_parquet(cache.with_suffix('.tmp'))
+        n[['title','ai']].assign(model_input=model_titles).to_parquet(cache.with_suffix('.tmp'))
         cache.with_suffix('.tmp').replace(cache)
-    elif cache.exists():
-        n=n.merge(pd.read_parquet(cache),on='title',how='left')
-        if n.ai.isna().any(): n=n.drop(columns='ai')
+    elif 'ai' in n and n.ai.isna().any():
+        n=n.drop(columns='ai')
     with sqlite3.connect(DATA/'news.db') as con:
         n.to_sql('incoming',con,if_exists='replace',index=False)
         con.execute('BEGIN IMMEDIATE')

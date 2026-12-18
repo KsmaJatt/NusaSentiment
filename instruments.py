@@ -3,7 +3,7 @@ import requests
 from xml.etree.ElementTree import ParseError
 from catalog import DEFAULTS, directory, saved, remember, valid
 from daily import news_url, parse
-from pipeline import DATA, archive, clean, reload_aliases, mentions
+from pipeline import DATA, archive, clean, reload_aliases, mentions, lex
 from prices import add_prices
 
 
@@ -50,6 +50,9 @@ def local_news(raw,code):
     path=DATA/f'news-{code}.parquet'
     raw=raw.copy()
     raw['symbols']=raw.title.map(mentions)
+    if code=='CUAN':
+        raw['lex']=raw.title.map(lex)
+        raw=raw.drop(columns=['ai'],errors='ignore')
     if path.exists():
         extra=clean(pd.read_parquet(path))
         extra=extra[~extra.url.isin(raw.url)&~extra.title.isin(raw.title)]
