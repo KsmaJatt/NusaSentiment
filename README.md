@@ -1,5 +1,9 @@
 # NusaSentiment
 
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/release/python-3110/)
+[![Streamlit dashboard](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://nusasentiment.streamlit.app/)
+[![Supabase](https://img.shields.io/badge/Supabase-181818?logo=supabase&logoColor=3FCF8E)](https://supabase.com/)
+[![NusaSentiment Daily](https://github.com/KsmaJatt/NusaSentiment/actions/workflows/nusa-daily.yml/badge.svg?branch=main)](https://github.com/KsmaJatt/NusaSentiment/actions/workflows/nusa-daily.yml)
 [![Code license MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **[Open the live dashboard on Streamlit](https://nusasentiment.streamlit.app/)**
