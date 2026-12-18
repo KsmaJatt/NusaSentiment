@@ -3,6 +3,7 @@ import contextlib
 import json
 import os
 import re
+from pathlib import Path
 import runpy
 import traceback
 from email.utils import parsedate_to_datetime
@@ -75,7 +76,7 @@ def collect():
 def update():
     issues=[]
     for name,job in [('Harga',refresh),('RSS',collect),('Sentimen',lambda:ingest(True)),
-                     ('Riset',lambda:runpy.run_path(str(DATA.parent/'research.py'),run_name='__main__'))]:
+                     ('Riset',lambda:runpy.run_path(str(Path(__file__).with_name('research.py')),run_name='__main__'))]:
         try:
             result=job()
             if isinstance(result,list):

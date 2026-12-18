@@ -6,4 +6,7 @@ data/
 *.log
 meta*.txt
 .env
+.env.*
+*.dsn
+.secrets/
 .streamlit/secrets.toml

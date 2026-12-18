@@ -27,9 +27,22 @@ st.html('<style>'+tokens+css+'</style>')
 labels={1:'Positif',0:'Netral',-1:'Negatif'}
 colors={1:green,0:gray,-1:red}
 pages=['Ringkasan','Sentimen','Volatilitas','Berita','Perbandingan','Lab riset','Metodologi']
-custom=saved()
+cloud=globals().get('CLOUD_ROOT')
+if cloud:
+    from functools import partial
+    DATA=cloud
+    prices=partial(prices,root=cloud)
+    panel=partial(panel,root=cloud)
+    catalog=json.loads((cloud/'universe.json').read_text(encoding='utf8'))
+    hidden=st.session_state.setdefault('hidden_symbols',set())
+    custom={k:v for k,v in catalog.items() if k not in hidden}
+    if st.session_state.get('symbol','IHSG') not in ['IHSG',*custom]:
+        st.session_state.symbol='IHSG'
+else:
+    catalog=directory()
+    custom=saved()
 available=[s for s in ['IHSG',*custom] if (DATA/f'{s}.parquet').exists()]
-if not available or not (DATA/'news.db').exists():
+if not available or not cloud and not (DATA/'news.db').exists():
     st.warning('Data lokal belum lengkap. Jalankan python pipeline.py --refresh lalu python research.py.')
     st.stop()
 status_path=DATA/'status.json'
@@ -42,9 +55,8 @@ def monitor(snapshot):
     if version()!=snapshot:
         st.rerun()
 
-monitor(version())
-raw=articles()
-catalog=directory()
+if not cloud: monitor(version())
+raw=articles(cloud)
 def select_watchlist(codes):
     for code in codes:
         st.session_state['remove_'+code]=st.session_state.pick_all
@@ -54,13 +66,17 @@ def clear_review():
     st.session_state.pop('review_remove',None)
 
 def remove_watch(codes):
-    count=forget_many(codes)
+    if cloud:
+        hidden.update(codes)
+        count=len(codes)
+    else:
+        count=forget_many(codes)
     clear_review()
     st.session_state.pick_all=False
     for code in codes:
         st.session_state.pop('remove_'+code,None)
     if count:
-        reload_aliases()
+        if not cloud: reload_aliases()
         st.session_state.removed=f'{count} saham'
     if st.session_state.get('symbol') in codes:
         st.session_state.open_code='IHSG'
@@ -78,7 +94,7 @@ def watch_controls(entries):
     if selected and st.session_state.get('review_remove')==selected:
         st.write('Hapus dari pantauan?')
         st.write(', '.join(selected))
-        st.caption('Pembaruan saham ini akan berhenti. Riwayat lokal tetap tersimpan.')
+        st.caption('Perubahan hanya berlaku dalam sesi ini.' if cloud else 'Pembaruan saham ini akan berhenti. Riwayat lokal tetap tersimpan.')
         st.button(f'Ya, hapus {len(selected)} saham',key='confirm_batch',on_click=remove_watch,args=(selected,),type='primary')
         st.button('Batal',key='cancel_batch',on_click=clear_review)
     else:
@@ -94,6 +110,7 @@ with st.sidebar:
     st.html('<div class="section">Cari saham BEI</div>')
     query=st.text_input('Cari kode atau perusahaan',placeholder='BP, BBCA, Bank Central…',key='lookup',label_visibility='collapsed').strip()
     st.caption(f'{len(custom)} saham + IHSG · {len(catalog)} kode dalam direktori')
+    if cloud: st.caption('Daftar pantauan pribadi untuk sesi ini. Pencarian terbatas pada emiten yang diperbarui di server.')
     if 'removed' in st.session_state:
         st.success(st.session_state.pop('removed')+' dihapus dari pantauan.')
     with st.expander('Kelola daftar pantauan'):
@@ -102,7 +119,7 @@ with st.sidebar:
             st.caption('Hanya IHSG yang dipantau.')
         else:
             watch_controls(custom)
-    if not catalog and st.button('Unduh direktori BEI'):
+    if not cloud and not catalog and st.button('Unduh direktori BEI'):
         with st.spinner('Mengambil arsip IDX…'):
             try:
                 build()
@@ -112,7 +129,7 @@ with st.sidebar:
     if query:
         hits=search(query,{**catalog,**custom})
         typed=query.upper().removesuffix('.JK')
-        if valid(typed) and typed not in hits:
+        if not cloud and valid(typed) and typed not in hits:
             hits.append(typed)
         if hits:
             code=st.selectbox('Hasil pencarian',hits,format_func=lambda k:k+' · '+catalog.get(k,custom.get(k,'Cek Yahoo .JK')))
@@ -120,7 +137,11 @@ with st.sidebar:
             if st.button('Buka saham' if code in available else 'Tambahkan dan buka',type='primary'):
                 try:
                     with st.spinner('Memuat harga dan berita…'):
-                        notices=[] if code in available else register(code)
+                        if cloud:
+                            hidden.discard(code)
+                            notices=[]
+                        else:
+                            notices=[] if code in available else register(code)
                     st.session_state.open_code=code
                     st.session_state.notices=notices
                     st.rerun()
@@ -135,7 +156,7 @@ with st.sidebar:
     st.divider()
     st.html('<div class="section">Filter pasar</div>')
     s=st.selectbox('Indeks atau emiten',list(dict.fromkeys([*available,*custom])),key='symbol')
-    raw=local_news(raw,s)
+    if not cloud: raw=local_news(raw,s)
     if s!='IHSG':
         st.caption(catalog.get(s,custom.get(s,s)))
     if 'ai' not in raw and s in custom:
@@ -367,10 +388,14 @@ elif page=='Lab riset':
     st.subheader(f'{s} · Prediksi lima sesi berikutnya')
     path=DATA/f'{s}-{method}.parquet'
     results=None
-    if path.exists() and path.stat().st_mtime>=max((DATA/'news.db').stat().st_mtime,(DATA/f'{s}.parquet').stat().st_mtime):
+    if path.exists() and (cloud or path.stat().st_mtime>=max((DATA/'news.db').stat().st_mtime,(DATA/f'{s}.parquet').stat().st_mtime)):
         results=pd.read_parquet(path)
     relevant=raw if s=='IHSG' else raw[raw.symbols.str.split(',').map(lambda codes:s in codes)]
-    g,aug,count,tone=latest(full,relevant,method,results)
+    if cloud:
+        forecast_row=pd.read_parquet(DATA/f'{s}-{method}-forecast.parquet').iloc[0]
+        g,aug,count,tone=forecast_row.g,forecast_row.aug,int(forecast_row.n),forecast_row.tone
+    else:
+        g,aug,count,tone=latest(full,relevant,method,results)
     st.caption(f'Harga terakhir {hi:%d %b %Y}. Filter periode hanya berlaku untuk uji historis volatilitas.')
     @st.cache_data(max_entries=32,show_spinner='Menguji model arah harga…')
     def direction_forecast(close,features):
@@ -378,7 +403,15 @@ elif page=='Lab riset':
     with st.container():
         st.subheader('Probabilitas arah harga')
         features=news_features(full.index,raw,method,s)
-        outcome=direction_forecast(full.price,features)
+        if cloud:
+            outcome=None
+            if forecast_row['size']:
+                base=forecast_row[['p0','p1','p2']].to_numpy()
+                combo=forecast_row[['q0','q1','q2']].to_numpy()
+                trials=pd.read_parquet(DATA/f'{s}-{method}-trials.parquet')
+                outcome=base,None if np.isnan(combo).any() else combo,int(forecast_row['size']),trials
+        else:
+            outcome=direction_forecast(full.price,features)
         source='IndoRoBERTa' if method=='ai' else 'Leksikon'
         if outcome is None:
             st.info('Belum cukup riwayat harga untuk melatih model arah.')

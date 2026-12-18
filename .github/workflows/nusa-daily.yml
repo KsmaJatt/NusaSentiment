@@ -1,0 +1,57 @@
+name: NusaSentiment Daily
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 12 * * *' # 19:17 WIB
+permissions:
+  contents: read
+concurrency:
+  group: nusa-snapshot
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+      USE_TF: '0'
+      TZ: Asia/Jakarta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-ai.txt
+      - name: Configure disposable working directory
+        run: echo "NUSA_DATA_DIR=$RUNNER_TEMP/nusa" >> "$GITHUB_ENV"
+      - name: Restore last good data
+        env:
+          SUPABASE_WRITER_DSN: ${{ secrets.SUPABASE_WRITER_DSN }}
+        run: |
+          test -n "$SUPABASE_WRITER_DSN" || { echo "Missing SUPABASE_WRITER_DSN"; exit 1; }
+          python -m pip install 'psycopg[binary]>=3.2,<4' 'pandas>=2.2,<3'
+          python cloud_job.py restore
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/nusa/model
+          key: nusa-indo-roberta-7074c3266956be9893ac181e834136f026ce733a
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install 'torch>=2.6' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-ai.txt
+      - name: Refresh prices and news, run inference and backtests
+        env:
+          NUSA_EXTRA_SYMBOLS: ${{ vars.NUSA_EXTRA_SYMBOLS }}
+        run: python -u cloud_job.py compute
+      - name: Test both dashboard paths
+        run: python -m pytest -q
+      - name: Publish validated snapshot
+        env:
+          SUPABASE_WRITER_DSN: ${{ secrets.SUPABASE_WRITER_DSN }}
+        run: python cloud_job.py publish

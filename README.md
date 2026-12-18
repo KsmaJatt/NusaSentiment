@@ -44,7 +44,7 @@ The neural correction reduced MAE slightly and worsened QLIKE. The lexicon lost 
 
 ## Deployment
 
-For a future Streamlit Community Cloud deployment select app.py, Python 3.11, requirements.txt. A fresh deployment shows a setup notice until data is provisioned. Arrange a licensed snapshot or authenticated private data bootstrap first. Prefer precomputed neural scores on constrained hosts. Keep credentials and private snapshots outside Git.
+Use [the deployment guide](DEPLOY.md) for Supabase Free, GitHub Actions and Streamlit Community Cloud. The hosted entrypoint is `cloud_app.py` (Python 3.11). GitHub Actions builds and tests the market snapshot daily at 19:17 WIB before publishing it to a private PostgreSQL schema. The app reads precomputed results using a separate database login, with session-specific watchlists. The local app.py and Windows scheduler stay independent.
 
 ## Adding IDX tickers
 

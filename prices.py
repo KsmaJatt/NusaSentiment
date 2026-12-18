@@ -2,9 +2,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 import time
-from catalog import DEFAULTS,saved,fallback,valid
+from catalog import DATA,DEFAULTS,saved,fallback,valid
 
-DATA = Path(__file__).resolve().parent / 'data'
 DATA.mkdir(exist_ok=True)
 SYMBOLS = ['IHSG',*saved()]
 

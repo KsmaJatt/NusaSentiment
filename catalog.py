@@ -1,5 +1,6 @@
 """Local IDX directory, separate from the user's saved instruments."""
 import csv
+import os
 import io
 import json
 import re
@@ -9,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-DATA=Path(__file__).resolve().parent/'data'
+DATA=Path(os.environ.get('NUSA_DATA_DIR',Path(__file__).resolve().parent/'data'))
 DATA.mkdir(exist_ok=True)
 DEFAULTS='IHSG BBCA BBRI BMRI BBNI TLKM ASII GOTO ANTM ADRO UNVR'.split()
 ARCHIVE='https://codeload.github.com/Pholenk/IDX-Dataset/zip/refs/heads/main'

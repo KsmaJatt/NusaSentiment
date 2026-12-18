@@ -57,6 +57,14 @@ def archive():
     return d
 
 def ingest(ai=False):
+    previous=DATA/'previous.parquet'
+    if previous.exists():
+        d=pd.read_parquet(previous)
+    else:
+        d=pd.concat([seed_articles(),archive()],ignore_index=True)
+    return merge_articles(d,ai)
+
+def seed_articles():
     path=DATA/'news.csv'
     if not path.exists():
         r=requests.get(URL,timeout=90)
@@ -66,6 +74,9 @@ def ingest(ai=False):
     if hashlib.sha256(path.read_bytes()).hexdigest()!=SHA: raise ValueError('Invalid news file')
     d=pd.read_csv(path)
     d['published']=pd.to_datetime(d.publish_date,format='%d %B %Y %H:%M',errors='coerce')
+    return d[['published','url','title']]
+
+def merge_articles(d,ai):
     if (DATA/'extra.csv').exists():
         extra=pd.read_csv(DATA/'extra.csv')
         extra['published']=pd.to_datetime(extra.published,format='%Y-%m-%d %H:%M')
@@ -74,7 +85,7 @@ def ingest(ai=False):
         d=pd.concat([d,pd.read_parquet(DATA/'rss.parquet')],ignore_index=True)
     for extra_path in DATA.glob('news-*.parquet'):
         d=pd.concat([d,pd.read_parquet(extra_path)],ignore_index=True)
-    n=clean(pd.concat([d,archive()],ignore_index=True))
+    n=clean(d)
     cache=DATA/'scores.parquet'
     if ai:
         from model import predict
@@ -97,12 +108,13 @@ def ingest(ai=False):
     print(len(n),n.published.min(),n.published.max(),n.lex.value_counts().to_dict())
     if 'ai' in n: print(n.ai.value_counts())
 
-def articles():
+def articles(root=None):
+    if root is not None: return pd.read_parquet(root/'articles.parquet')
     with sqlite3.connect(DATA/'news.db') as con:
         return pd.read_sql('SELECT * FROM articles',con,parse_dates=['published'])
 
-def prices(s):
-    d=pd.read_parquet(DATA/f'{s}.parquet').set_index('date').sort_index()
+def prices(s,root=None):
+    d=pd.read_parquet((root or DATA)/f'{s}.parquet').set_index('date').sort_index()
     d['ret']=np.log(d.adj).diff()
     d['vol']=d.ret.rolling(20).std()*np.sqrt(252)*100
     d['future']=np.sqrt(d.ret.pow(2).rolling(5).mean().shift(-5)*252)*100
@@ -118,9 +130,9 @@ def align(n,index,s,method):
     n['session']=index.append(pd.DatetimeIndex([pd.NaT]))[loc]
     return n[n.published.dt.normalize()>=index.min()].dropna(subset=['session'])
 
-def panel(s,method='lex',headlines=None):
-    d=prices(s)
-    n=align(articles() if headlines is None else headlines,d.index,s,method)
+def panel(s,method='lex',headlines=None,root=None):
+    d=prices(s,root)
+    n=align(articles(root) if headlines is None else headlines,d.index,s,method)
     stats=n.groupby('session').score.agg(sent='mean',count='size')
     return d.join(stats),n
 
