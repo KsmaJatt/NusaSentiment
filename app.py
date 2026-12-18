@@ -28,20 +28,28 @@ labels={1:'Positif',0:'Netral',-1:'Negatif'}
 colors={1:green,0:gray,-1:red}
 pages=['Ringkasan','Sentimen','Volatilitas','Berita','Perbandingan','Lab riset','Metodologi']
 cloud=globals().get('CLOUD_ROOT')
+dynamic={}
 if cloud:
+    import ondemand
     from functools import partial
     DATA=cloud
-    prices=partial(prices,root=cloud)
+    dynamic=st.session_state.setdefault('session_quotes',{})
+    from pipeline import prices as stored_prices
+    def prices(code):
+        return dynamic[code][0] if code in dynamic else stored_prices(code,root=cloud)
     panel=partial(panel,root=cloud)
-    catalog=json.loads((cloud/'universe.json').read_text(encoding='utf8'))
+    daily_codes=json.loads((cloud/'universe.json').read_text(encoding='utf8'))
     hidden=st.session_state.setdefault('hidden_symbols',set())
-    custom={k:v for k,v in catalog.items() if k not in hidden}
+    catalog={**daily_codes,**ondemand.directory()}
+    for k in daily_codes:
+        dynamic.pop(k,None)
+    custom={k:catalog.get(k,k) for k in [*daily_codes,*dynamic] if k not in hidden}
     if st.session_state.get('symbol','IHSG') not in ['IHSG',*custom]:
         st.session_state.symbol='IHSG'
 else:
     catalog=directory()
     custom=saved()
-available=[s for s in ['IHSG',*custom] if (DATA/f'{s}.parquet').exists()]
+available=[s for s in ['IHSG',*custom] if s in dynamic or (DATA/f'{s}.parquet').exists()]
 if not available or not cloud and not (DATA/'news.db').exists():
     st.warning('Data lokal belum lengkap. Jalankan python pipeline.py --refresh lalu python research.py.')
     st.stop()
@@ -68,6 +76,7 @@ def clear_review():
 def remove_watch(codes):
     if cloud:
         hidden.update(codes)
+        for code in codes: dynamic.pop(code,None)
         count=len(codes)
     else:
         count=forget_many(codes)
@@ -81,7 +90,7 @@ def remove_watch(codes):
     if st.session_state.get('symbol') in codes:
         st.session_state.open_code='IHSG'
         st.session_state.window_IHSG='Terkini'
-        st.session_state.period_chart='3M'
+        st.session_state.pop('period_chart',None)
 
 def watch_controls(entries):
     codes=tuple(reversed(entries))
@@ -110,7 +119,7 @@ with st.sidebar:
     st.html('<div class="section">Cari saham BEI</div>')
     query=st.text_input('Cari kode atau perusahaan',placeholder='BP, BBCA, Bank Central…',key='lookup',label_visibility='collapsed').strip()
     st.caption(f'{len(custom)} saham + IHSG · {len(catalog)} kode dalam direktori')
-    if cloud: st.caption('Daftar pantauan pribadi untuk sesi ini. Pencarian terbatas pada emiten yang diperbarui di server.')
+    if cloud: st.caption('Pantauan berlaku selama sesi ini. Cari nama atau masukkan kode lengkap, misalnya BUVA.JK.')
     if 'removed' in st.session_state:
         st.success(st.session_state.pop('removed')+' dihapus dari pantauan.')
     with st.expander('Kelola daftar pantauan'):
@@ -129,7 +138,7 @@ with st.sidebar:
     if query:
         hits=search(query,{**catalog,**custom})
         typed=query.upper().removesuffix('.JK')
-        if not cloud and valid(typed) and typed not in hits:
+        if valid(typed) and typed not in hits:
             hits.append(typed)
         if hits:
             code=st.selectbox('Hasil pencarian',hits,format_func=lambda k:k+' · '+catalog.get(k,custom.get(k,'Cek Yahoo .JK')))
@@ -138,6 +147,8 @@ with st.sidebar:
                 try:
                     with st.spinner('Memuat harga dan berita…'):
                         if cloud:
+                            if code not in daily_codes:
+                                dynamic[code]=ondemand.quote(code)
                             hidden.discard(code)
                             notices=[]
                         else:
@@ -156,14 +167,26 @@ with st.sidebar:
     st.divider()
     st.html('<div class="section">Filter pasar</div>')
     s=st.selectbox('Indeks atau emiten',list(dict.fromkeys([*available,*custom])),key='symbol')
-    if not cloud: raw=local_news(raw,s)
+    live=s in dynamic
+    if live:
+        with st.spinner(f'Memuat data {s}…'):
+            try:
+                dynamic[s]=ondemand.quote(s)
+            except ValueError as exc:
+                st.warning(str(exc)+' Menampilkan harga terakhir dalam sesi ini.')
+            rows=ondemand.headlines(s,custom[s])
+            raw=ondemand.stories(raw,s,custom[s],rows)
+        if rows is None:
+            st.warning('Google News tidak tersedia. Hanya berita dari arsip yang ditampilkan.')
+        st.caption('Data sesuai permintaan · Yahoo Finance dan Google News · cache 30 menit. Sentimen dihitung dengan leksikon.')
+    elif not cloud: raw=local_news(raw,s)
     if s!='IHSG':
         st.caption(catalog.get(s,custom.get(s,s)))
-    if 'ai' not in raw and s in custom:
+    if not live and 'ai' not in raw and s in custom:
         st.caption('Leksikon aktif sambil menunggu pemrosesan AI harian.')
     method=st.selectbox('Model sentimen',['ai','lex'] if 'ai' in raw else ['lex'],format_func=lambda m:'IndoRoBERTa' if m=='ai' else 'Leksikon')
     if s in available:
-        full,news=panel(s,method,raw)
+        full,news=panel(s,method,raw,frame=prices(s) if live else None)
     else:
         full,news=panel('IHSG',method)
     dates=panel('IHSG',method)[1].session if 'IHSG' in available else news.session
@@ -183,8 +206,10 @@ with st.sidebar:
         if len(chosen)!=2: st.stop()
         start,end=map(pd.Timestamp,chosen)
     if s in available: st.caption(f'Harga sampai {hi:%d %b %Y}  ·  WIB')
-    st.caption(f'Berita terakhir {raw.published.max():%d %b %Y %H:%M} WIB')
-    if status_path.exists():
+    if not raw.empty: st.caption(f'Berita terakhir {raw.published.max():%d %b %Y %H:%M} WIB')
+    if live:
+        st.caption(f'Harga diambil · {dynamic[s][1]:%d/%m/%Y %H:%M} WIB')
+    elif status_path.exists():
         status=json.loads(status_path.read_text())
         st.caption('Pembaruan terakhir · '+status['time']+' WIB')
         if status['issues']: st.warning('Kendala pembaruan · '+', '.join(status['issues']))
@@ -195,7 +220,8 @@ if page=='Ringkasan' and mode=='Terkini':
     start=full.index[max(0,len(full)-periods[span])]
 def back_to_ihsg():
     st.session_state.update(symbol='IHSG',page='Ringkasan',lookup='',
-                            window_IHSG='Terkini',period_chart='3M')
+                            window_IHSG='Terkini')
+    st.session_state.pop('period_chart',None)
 
 if s!='IHSG' and 'IHSG' in available:
     st.button('Kembali ke IHSG',icon=':material/arrow_back:',key='back_ihsg',
@@ -204,7 +230,7 @@ if s!='IHSG' and 'IHSG' in available:
 if s not in available:
     st.title(s+' · Berita dan sentimen')
     st.warning('Harga belum tersedia. Grafik dan prediksi dinonaktifkan. Cari ulang kode untuk mencoba lagi.')
-    subset=raw[raw.symbols.str.split(',').map(lambda codes:s in codes)].sort_values('published',ascending=False)
+    subset=raw[raw.symbols.str.split(',').map(lambda codes:s in codes).astype(bool)].sort_values('published',ascending=False)
     if subset.empty: st.info('Belum ada berita yang cocok.')
     else:
         st.metric('Sentimen rata-rata seluruh arsip',f'{subset[method].mean():+.2f}')
@@ -218,7 +244,7 @@ pending=raw.iloc[:0].copy()
 if mode=='Terkini' and page in ['Ringkasan','Berita']:
     pending=raw[raw.published.dt.normalize()>=hi].copy()
     if s!='IHSG':
-        pending=pending[pending.symbols.str.split(',').map(lambda codes:s in codes)]
+        pending=pending[pending.symbols.str.split(',').map(lambda codes:s in codes).astype(bool)]
     pending=pending.sort_values('published',ascending=False)
     pending['score']=pending[method]
 title='Ringkasan pasar' if page=='Ringkasan' else page
@@ -233,6 +259,11 @@ if 'source' in full and full.source.iloc[-1]=='IDX-Dataset':
         st.stop()
 elif s in custom:
     st.caption(f'{s} · {custom[s]} · Yahoo Finance · {date_id(hi)}')
+if live and (pd.Timestamp.now(tz='Asia/Jakarta').tz_localize(None).normalize()-hi).days>14:
+    st.warning('Harga terakhir lebih dari 14 hari lalu. Periksa status perdagangan emiten.')
+    if page=='Lab riset':
+        st.info('Prediksi dinonaktifkan karena harga tidak mutakhir.')
+        st.stop()
 if d.empty:
     st.info('Tidak ada sesi perdagangan dalam rentang ini.')
     st.stop()
@@ -390,8 +421,10 @@ elif page=='Lab riset':
     results=None
     if path.exists() and (cloud or path.stat().st_mtime>=max((DATA/'news.db').stat().st_mtime,(DATA/f'{s}.parquet').stat().st_mtime)):
         results=pd.read_parquet(path)
-    relevant=raw if s=='IHSG' else raw[raw.symbols.str.split(',').map(lambda codes:s in codes)]
-    if cloud:
+    relevant=raw if s=='IHSG' else raw[raw.symbols.str.split(',').map(lambda codes:s in codes).astype(bool)]
+    if live:
+        results,(g,aug,count,tone)=ondemand.volatility(full,relevant)
+    elif cloud:
         forecast_row=pd.read_parquet(DATA/f'{s}-{method}-forecast.parquet').iloc[0]
         g,aug,count,tone=forecast_row.g,forecast_row.aug,int(forecast_row.n),forecast_row.tone
     else:
@@ -403,7 +436,7 @@ elif page=='Lab riset':
     with st.container():
         st.subheader('Probabilitas arah harga')
         features=news_features(full.index,raw,method,s)
-        if cloud:
+        if cloud and not live:
             outcome=None
             if forecast_row['size']:
                 base=forecast_row[['p0','p1','p2']].to_numpy()
@@ -516,5 +549,8 @@ Volatilitas historis = simpangan baku 20 return log × √252 × 100. Target = a
 ### Batas interpretasi
 Berita dapat merespons harga. Cakupan arsip terbatas dan ketiadaan judul tidak menjamin ketiadaan peristiwa. Model bahasa belum divalidasi terhadap anotasi manusia di sampel ini.
 """)
-    st.markdown('Direktori dan cadangan harga dari [IDX-Dataset oleh Bramanditya Adi Prabowo](https://github.com/Pholenk/IDX-Dataset) · ODbL. Daftar historis bisa memuat emiten yang tidak lagi aktif. Kode disimpan lokal dan dicek lagi setiap hari.')
-    st.dataframe(pd.DataFrame({'Instrumen':available,'Judul di seluruh arsip':[len(panel(k,method,raw)[1]) for k in available]}),hide_index=True)
+    st.markdown('Direktori dan cadangan harga dari [IDX-Dataset oleh Bramanditya Adi Prabowo](https://github.com/Pholenk/IDX-Dataset) · ODbL. Daftar historis bisa memuat emiten yang tidak lagi aktif. Kode di luar direktori dapat dicari langsung.')
+    if cloud:
+        st.caption('Emiten tambahan memakai berita yang dimuat saat dibuka. Direktori historis bukan daftar pencatatan aktif.')
+    else:
+        st.dataframe(pd.DataFrame({'Instrumen':available,'Judul di seluruh arsip':[len(panel(k,method,raw)[1]) for k in available]}),hide_index=True)

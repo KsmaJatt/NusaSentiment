@@ -55,3 +55,41 @@ def test_streamlit_cloud(monkeypatch):
     assert 'BBCA' not in app.selectbox(key='symbol').options
     assert 'BBCA' in session().selectbox(key='symbol').options
     assert 'BBCA' in json.loads((DATA/'release'/'universe.json').read_text())
+    import ondemand
+    import pandas as pd
+    from pipeline import prices
+    monkeypatch.setattr(ondemand,'quote',lambda code:(prices('BBCA',DATA/'release'),pd.Timestamp.now()))
+    monkeypatch.setattr(ondemand,'headlines',lambda code,name:None)
+    app.text_input(key='lookup').set_value('Bukit Uluwatu').run()
+    next(b for b in app.button if b.label=='Tambahkan dan buka').click().run()
+    assert not app.exception and app.selectbox(key='symbol').value=='BUVA'
+    assert 'BUVA' not in session().selectbox(key='symbol').options
+    app.button(key='back_ihsg').click().run()
+    assert app.selectbox(key='symbol').value=='IHSG'
+    app.checkbox(key='remove_BUVA').check().run()
+    app.button(key='review_batch').click().run()
+    app.button(key='confirm_batch').click().run()
+    assert 'BUVA' not in app.selectbox(key='symbol').options
+
+
+def test_dynamic_news():
+    import ondemand
+    import pandas as pd
+    from catalog import search
+    from pipeline import align
+    from direction import news_features
+    names=ondemand.directory()
+    assert search('buva.jk',names)[0]=='BUVA'
+    assert 'BUVA' in search('uluwatu',names)
+    rows=[dict(title=title,published=pd.Timestamp('2026-01-01'),url=f'https://example.org/{i}')
+          for i,title in enumerate(['BUVA naik','BUVAX turun','Bukit Uluwatu Villa merosot','BUVA naik'])]
+    original=pd.DataFrame(rows[:1])
+    news=ondemand.stories(original,'BUVA',names['BUVA'],rows)
+    assert news.lex.tolist()==[1,-1]
+    assert 'symbols' not in original
+    idx=pd.date_range('2026-01-01',periods=3)
+    empty=ondemand.stories(original,'ZZZZ','ZZZZ',None)
+    assert align(empty,idx,'ZZZZ','lex').empty
+    assert news_features(idx,empty,'lex','ZZZZ').headlines.sum()==0
+    with pytest.raises(ValueError):
+        ondemand.quote('../BBCA')

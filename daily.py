@@ -24,14 +24,14 @@ FEEDS={
 def now():
     return pd.Timestamp.now(tz='Asia/Jakarta').tz_localize(None)
 
-def parse(content):
+def parse(content, match=None):
     for item in ElementTree.fromstring(content).findall('.//item'):
         url=(item.findtext('link') or '').strip()
         title=(item.findtext('title') or '').strip()
         source=item.findtext('source')
         if source:
             title=title.removesuffix(' - '+source)
-        if not url.startswith('https://') or not (mentions(title) or re.search(r'\bIHSG\b|indeks harga saham gabungan',title,re.I)):
+        if not url.startswith('https://') or not (match(title) if match else mentions(title) or re.search(r'\bIHSG\b|indeks harga saham gabungan',title,re.I)):
             continue
         try:
             stamp=pd.Timestamp(parsedate_to_datetime(item.findtext('pubDate') or '')).tz_convert('Asia/Jakarta').tz_localize(None)

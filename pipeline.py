@@ -114,7 +114,10 @@ def articles(root=None):
         return pd.read_sql('SELECT * FROM articles',con,parse_dates=['published'])
 
 def prices(s,root=None):
-    d=pd.read_parquet((root or DATA)/f'{s}.parquet').set_index('date').sort_index()
+    return price_features(pd.read_parquet((root or DATA)/f'{s}.parquet'))
+
+def price_features(frame):
+    d=frame.set_index('date').sort_index()
     d['ret']=np.log(d.adj).diff()
     d['vol']=d.ret.rolling(20).std()*np.sqrt(252)*100
     d['future']=np.sqrt(d.ret.pow(2).rolling(5).mean().shift(-5)*252)*100
@@ -122,7 +125,7 @@ def prices(s,root=None):
 
 def align(n,index,s,method):
     # Strictly after publication day, even for pre-open stories.
-    if s!='IHSG': n=n[n.symbols.str.split(',').map(lambda codes:s in codes)]
+    if s!='IHSG': n=n[n.symbols.str.split(',').map(lambda codes:s in codes).astype(bool)]
     else: n=n[~n.url.str.contains('kaggle.com',regex=False)|n.title.str.contains(r'\bIHSG\b',case=False)]
     n=n.copy()
     n['score']=n[method]
@@ -130,8 +133,8 @@ def align(n,index,s,method):
     n['session']=index.append(pd.DatetimeIndex([pd.NaT]))[loc]
     return n[n.published.dt.normalize()>=index.min()].dropna(subset=['session'])
 
-def panel(s,method='lex',headlines=None,root=None):
-    d=prices(s,root)
+def panel(s,method='lex',headlines=None,root=None,frame=None):
+    d=prices(s,root) if frame is None else frame
     n=align(articles(root) if headlines is None else headlines,d.index,s,method)
     stats=n.groupby('session').score.agg(sent='mean',count='size')
     return d.join(stats),n

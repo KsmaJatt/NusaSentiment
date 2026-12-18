@@ -31,7 +31,7 @@ In Streamlit Community Cloud select **KsmaJatt/NusaSentiment**, branch **main**,
 SUPABASE_READER_DSN = "postgresql://nusa_reader.PROJECT_REF:READER_PASSWORD@POOLER_HOST:5432/postgres"
 ```
 
-Use the root requirements.txt. The cloud reader does not load PyTorch. Test the summary, news links, both models in Lab Riset and a private browser session. Changes to a visitor's watchlist are session-only. Search includes the published universe only. The cloud app checks for a new revision every five minutes while open, reuses the bundle across users and can redownload after sleep. A cold start needs a working database. Verify the last update timestamp and check the next scheduled run.
+Use the root requirements.txt. The cloud reader does not load PyTorch. Test the summary, news links, both models in Lab Riset and a private browser session. Changes to a visitor's watchlist are session-only. Search also supports on-demand Yahoo Finance tickers and Google News RSS with lexical sentiment. The session watchlist never writes to Supabase. The cloud app checks for a new revision every five minutes while open, reuses the bundle across users and can redownload after sleep. A cold start needs a working database. Verify the last update timestamp and check the next scheduled run.
 
 For a local preview set the reader secret in the ignored .streamlit/secrets.toml and run `python -m streamlit run cloud_app.py`. Use `app.py` for the original local SQLite version. Windows scheduling stays independent. Disabling the GitHub Actions workflow stops future cloud refreshes. Revoke database logins with `alter role nusa_reader nologin;` and `alter role nusa_writer nologin;` if retiring the deployment.
 

@@ -41,7 +41,7 @@ def news_features(index, headlines, method, symbol):
     if symbol=='IHSG':
         keep=~headlines.url.str.contains('kaggle.com',regex=False)|headlines.title.str.contains(r'\bIHSG\b',case=False)
     else:
-        keep=headlines.symbols.str.split(',').map(lambda codes:symbol in codes)
+        keep=headlines.symbols.str.split(',').map(lambda codes:symbol in codes).astype(bool)
     n=headlines.loc[keep,['published','url',method]].dropna().copy()
     # Date-only records are usable only after their publication day.
     n['available']=n.published + pd.to_timedelta(n.url.str.contains('kaggle.com',regex=False).astype(int),unit='D')

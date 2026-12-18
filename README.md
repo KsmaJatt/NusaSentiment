@@ -48,6 +48,12 @@ The neural correction reduced MAE slightly and worsened QLIKE. The lexicon lost 
 
 Use [the deployment guide](DEPLOY.md) for Supabase Free, GitHub Actions and Streamlit Community Cloud. The hosted entrypoint is `cloud_app.py` (Python 3.11). GitHub Actions builds and tests the market snapshot daily at 19:17 WIB before publishing it to a private PostgreSQL schema. The app reads precomputed results using a separate database login, with session-specific watchlists. The local app.py and Windows scheduler stay independent.
 
-## Adding IDX tickers
+## Search the live dashboard
+
+Search by company name, ticker or Yahoo symbol such as BUVA.JK. The bundled [name index](idx_names.json) is derived from [IDX-Dataset](https://github.com/Pholenk/IDX-Dataset) by Bramanditya Adi Prabowo and distributed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It is a historical directory. You can also enter a full ticker missing from the index.
+
+Outside the scheduled universe, Streamlit requests daily Yahoo Finance prices and Google News RSS when you open a stock. It caches public responses for 30 minutes, matches headlines by ticker or company name, and scores them with the Indonesian lexicon. The research tab computes five-session forecasts on demand when enough data exists. These additions stay in your session and do not change the daily IndoRoBERTa job. Yahoo coverage and RSS availability vary by issuer.
+
+## Adding IDX tickers locally
 
 Run `python catalog.py` on a fresh installation or choose the directory download in the sidebar. The local [IDX-Dataset](https://github.com/Pholenk/IDX-Dataset) snapshot by Bramanditya Adi Prabowo (ODbL) is historical. Type a name fragment, ticker or Yahoo .JK code, select the issuer and confirm. The directory is not a list of currently tradable equities. Only saved tickers are polled by the daily job. Local watch.db stores the selection. If Yahoo fails, the dashboard labels unadjusted archived closes and disables live research forecasts for that instrument. A known issuer without usable prices can still show news. New titles use lexical scores until the daily AI pass. Google News queries cover up to one year on first add, then seven days, subject to feed limits.
