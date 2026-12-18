@@ -1,5 +1,7 @@
 # NusaSentiment
 
+**[Open the live dashboard on Streamlit](https://nusasentiment.streamlit.app/)**
+
 Indonesian-language Streamlit dashboard and reproducible Python research workflow for news tone and IDX volatility. Explore IHSG and a customizable watchlist starting with ten equities, compare rebased adjusted prices and returns, inspect individual headlines, and export paired five-session volatility forecasts. Compare price-only and sentiment-enhanced five-session direction probabilities in Lab Riset. Experimental research only.
 
 ## Run locally
