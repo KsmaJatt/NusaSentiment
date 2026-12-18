@@ -52,7 +52,7 @@ The neural correction reduced MAE slightly and worsened QLIKE. The lexicon lost 
 
 ## Deployment
 
-Use [the deployment guide](DEPLOY.md) for Supabase Free, GitHub Actions and Streamlit Community Cloud. The hosted entrypoint is `cloud_app.py` (Python 3.11). GitHub Actions checks daily at 18:30, 19:30, 20:30 and 22:00 WIB. It skips processing when prices are current. For a morning news refresh, [run the workflow](https://github.com/KsmaJatt/NusaSentiment/actions/workflows/nusa-daily.yml) in `news-only` mode. See the [step-by-step guide](DEPLOY.md#manual-refresh). The app reads precomputed results using a separate database login, with session-specific watchlists. The local app.py and Windows scheduler stay independent.
+Use [the deployment guide](DEPLOY.md) for Supabase Free, GitHub Actions and Streamlit Community Cloud. The hosted entrypoint is `cloud_app.py` (Python 3.11). GitHub Actions refreshes news and sentiment daily at 07:17 WIB, even when prices are current. It checks prices at 18:30, 19:30, 20:30 and 22:00 WIB. It skips processing when prices are current. For an additional news refresh, [run the workflow](https://github.com/KsmaJatt/NusaSentiment/actions/workflows/nusa-daily.yml) in `news-only` mode. See the [step-by-step guide](DEPLOY.md#manual-refresh). The app reads precomputed results using a separate database login, with session-specific watchlists. The local app.py and Windows scheduler stay independent.
 
 ## Search the live dashboard
 

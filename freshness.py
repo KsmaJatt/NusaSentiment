@@ -51,7 +51,7 @@ def refresh_reason(root,now):
 def main():
     mode=os.getenv('REFRESH_MODE','auto')
     reason=(refresh_reason(Path(os.environ['NUSA_DATA_DIR']),pd.Timestamp.now(tz='Asia/Jakarta'))
-            if mode=='auto' else f'Manual {mode}')
+            if mode=='auto' else f'{mode} mode')
     message='Refresh: '+reason if reason else 'Skipped: prices are current for all tracked symbols.'
     print(message)
     with open(os.environ['GITHUB_OUTPUT'],'a') as output:
