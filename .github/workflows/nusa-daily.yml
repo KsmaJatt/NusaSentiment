@@ -1,8 +1,18 @@
 name: NusaSentiment Daily
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Mode pembaruan
+        type: choice
+        default: auto
+        options:
+          - auto
+          - news-only
+          - full
   schedule:
-    - cron: '17 12 * * *' # 19:17 WIB
+    - cron: '30 11,12,13 * * *' # 18:30, 19:30, 20:30 WIB
+    - cron: '0 15 * * *' # 22:00 WIB
 permissions:
   contents: read
 concurrency:
@@ -17,6 +27,7 @@ jobs:
       OMP_NUM_THREADS: '2'
       USE_TF: '0'
       TZ: Asia/Jakarta
+      REFRESH_MODE: ${{ inputs.mode || 'auto' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,23 +46,33 @@ jobs:
           SUPABASE_WRITER_DSN: ${{ secrets.SUPABASE_WRITER_DSN }}
         run: |
           test -n "$SUPABASE_WRITER_DSN" || { echo "Missing SUPABASE_WRITER_DSN"; exit 1; }
-          python -m pip install 'psycopg[binary]>=3.2,<4' 'pandas>=2.2,<3'
+          python -m pip install 'psycopg[binary]>=3.2,<4' 'pandas>=2.2,<3' 'pyarrow>=15' requests
           python cloud_job.py restore
+      - name: Check available trading sessions
+        id: freshness
+        env:
+          NUSA_EXTRA_SYMBOLS: ${{ vars.NUSA_EXTRA_SYMBOLS }}
+        run: python freshness.py
       - uses: actions/cache@v4
+        if: steps.freshness.outputs.refresh == 'true'
         with:
           path: ${{ runner.temp }}/nusa/model
           key: nusa-indo-roberta-7074c3266956be9893ac181e834136f026ce733a
       - name: Install CPU dependencies
+        if: steps.freshness.outputs.refresh == 'true'
         run: |
           python -m pip install 'torch>=2.6' --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -r requirements-ai.txt
       - name: Refresh prices and news, run inference and backtests
+        if: steps.freshness.outputs.refresh == 'true'
         env:
           NUSA_EXTRA_SYMBOLS: ${{ vars.NUSA_EXTRA_SYMBOLS }}
         run: python -u cloud_job.py compute
       - name: Test both dashboard paths
+        if: steps.freshness.outputs.refresh == 'true'
         run: python -m pytest -q
       - name: Publish validated snapshot
+        if: steps.freshness.outputs.refresh == 'true'
         env:
           SUPABASE_WRITER_DSN: ${{ secrets.SUPABASE_WRITER_DSN }}
         run: python cloud_job.py publish

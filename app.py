@@ -212,6 +212,8 @@ with st.sidebar:
     elif status_path.exists():
         status=json.loads(status_path.read_text())
         st.caption('Pembaruan terakhir · '+status['time']+' WIB')
+        if status.get('news_time'):
+            st.caption('Pembaruan berita saja · '+status['news_time']+' WIB')
         if status['issues']: st.warning('Kendala pembaruan · '+', '.join(status['issues']))
     st.caption('Riset historis • Bukan rekomendasi investasi')
 if page=='Ringkasan' and mode=='Terkini':

@@ -6,6 +6,16 @@ import sys
 import pandas as pd
 import snapshot
 
+def target_universe():
+    import catalog
+    # The public universe is independent of any user's watchlist.
+    universe={s:s for s in catalog.DEFAULTS[1:]}
+    extra=json.loads(os.getenv('NUSA_EXTRA_SYMBOLS','') or '{}')
+    if not isinstance(extra,dict) or len(extra)>10 or any(not catalog.valid(k) or not isinstance(v,str) or not v.strip() for k,v in extra.items()):
+        raise ValueError('Expected up to ten IDX code/name pairs')
+    return {**universe,**extra},extra
+
+
 def prepare(root):
     import catalog
     if root.resolve()!=catalog.DATA.resolve() or root.resolve()==Path(__file__).resolve().parent/'data':
@@ -16,14 +26,9 @@ def prepare(root):
         old=pd.read_parquet(root/'articles.parquet')
         old[['title','published','url']].to_parquet(root/'previous.parquet')
         old[['title','ai']].to_parquet(root/'scores.parquet')
-    # The public universe is independent of any user's watchlist.
-    universe={s:s for s in catalog.DEFAULTS[1:]}
-    extra=json.loads(os.getenv('NUSA_EXTRA_SYMBOLS','') or '{}')
-    if len(extra)>10 or any(not catalog.valid(k) or not isinstance(v,str) or not v.strip() for k,v in extra.items()):
-        raise ValueError('Expected up to ten IDX code/name pairs')
+    universe,extra=target_universe()
     for code,name in extra.items():
         catalog.remember(code,name)
-    universe.update(extra)
     (root/'universe.json').write_text(json.dumps(universe),encoding='utf8')
     return universe
 
@@ -67,8 +72,41 @@ def precompute(root,output,universe):
     rev,data=snapshot.encode(output)
     print('Validated',rev,len(data),'bytes')
 
+def news_only(root):
+    import shutil
+    from daily import collect,FEEDS,now
+    from pipeline import ingest,articles
+    from model import download
+    issues=collect()
+    if set(FEEDS)<=set(issues):
+        raise RuntimeError('No news feeds available. Previous version retained.')
+    download()
+    ingest(True)
+    news=articles()
+    if news.empty or news[['title','url','ai','lex','published']].isna().any().any() or not news.url.str.startswith('https://').all():
+        raise ValueError('Invalid news data')
+    # Preserve all price, forecast and historical files byte for byte.
+    output=root/'release'
+    output.mkdir()
+    for file in root.iterdir():
+        if snapshot.ALLOWED.fullmatch(file.name) and file.name not in ('articles.parquet','status.json'):
+            shutil.copyfile(file,output/file.name)
+    news.to_parquet(output/'articles.parquet',index=False)
+    status=json.loads((root/'status.json').read_text())
+    status['issues']=sorted((set(status['issues'])-set(FEEDS))|set(issues))
+    status['news_time']=now().strftime('%d/%m/%Y %H:%M')
+    (output/'status.json').write_text(json.dumps(status))
+    print('News-only refresh:',len(news),'articles. Prices and forecasts unchanged.')
+
+
 def compute(root):
+    only_news=os.getenv('REFRESH_MODE')=='news-only'
+    if only_news and (not (root/'articles.parquet').exists() or
+                      json.loads((root/'universe.json').read_text())!=target_universe()[0]):
+        raise RuntimeError('Run full once before news-only for this symbol list.')
     universe=prepare(root)
+    if only_news:
+        return news_only(root)
     from model import download
     from daily import update,FEEDS
     download()

@@ -18,7 +18,7 @@ Never put real DSNs in Git, workflow YAML, notebook output, screenshots or chat.
 ## 2. Enable the first refresh after pushing
 
 1. On GitHub, open **Settings → Secrets and variables → Actions**. Set the writer secret. Optionally set repository variable `NUSA_EXTRA_SYMBOLS` to a JSON object such as `{"SMDR":"Samudera Indonesia Tbk."}`. Up to ten extra IDX symbols can supplement the initial ten. Verify Yahoo availability before adding symbols.
-2. Once the workflow is on the default branch, enable Actions. Select **NusaSentiment Daily → Run workflow**. Wait for the publication verification. The schedule runs at 12:17 UTC (19:17 WIB), subject to GitHub delays. A public repository with prolonged inactivity may have scheduled runs disabled. Check Actions regularly.
+2. Once the workflow is on the default branch, enable Actions. Select **NusaSentiment Daily → Run workflow**. Wait for the publication verification. The schedule runs at 11:30, 12:30, 13:30 and 15:00 UTC (18:30, 19:30, 20:30 and 22:00 WIB), subject to GitHub delays. A public repository with prolonged inactivity may have scheduled runs disabled. Check Actions regularly.
 3. Check the SQL Editor with `select published_at, octet_length(payload), revision from nusa.snapshot;`. There should be one row. Keep the project private until data rights are confirmed.
 
 The first run downloads the fixed historical Kaggle and Mendeley datasets, public RSS, Yahoo daily prices and pinned IndoRoBERTa weights. Later runs restore prior headlines, scores and prices, fetch recent data and recompute forecasts. The 32 MiB cap applies to the compressed bundle. GitHub caches the public model. Cache loss causes a fresh download. No database export or raw archive is committed. A failed critical step leaves the previous release online. Partial feed failures are reported in the sidebar. If a new ticker has no usable data, remove it from the variable and retry.
@@ -36,3 +36,13 @@ Use the root requirements.txt. The cloud reader does not load PyTorch. Test the 
 For a local preview set the reader secret in the ignored .streamlit/secrets.toml and run `python -m streamlit run cloud_app.py`. Use `app.py` for the original local SQLite version. Windows scheduling stays independent. Disabling the GitHub Actions workflow stops future cloud refreshes. Revoke database logins with `alter role nusa_reader nologin;` and `alter role nusa_writer nologin;` if retiring the deployment.
 
 References: [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres), [pricing](https://supabase.com/pricing), [Streamlit secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management), [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onschedule).
+
+## Manual refresh
+
+1. Sign in to GitHub with repository write access. Open [Actions → NusaSentiment Daily](https://github.com/KsmaJatt/NusaSentiment/actions/workflows/nusa-daily.yml).
+2. Click **Run workflow** and leave the branch set to **main**.
+3. Under **Mode pembaruan**, choose **news-only** for morning headlines and sentiment. This preserves the existing prices, forecasts and backtests. Use **full** to force all steps, including the initial load or a change of tracked symbols. **auto** runs the same price check as the scheduled jobs.
+4. Click the green **Run workflow** button. Open the new run and check **Summary**. An automatic check can finish successfully without publishing if prices are current.
+5. After publication, allow about five minutes for the [dashboard](https://nusasentiment.streamlit.app/) to detect the new snapshot. Check **Berita terakhir** and **Pembaruan berita saja** in the sidebar. Headlines awaiting a trading session appear in **Ringkasan** or **Berita** under **Terkini**.
+
+Automatic checks use the restored price dates, with Yahoo Finance as a reference for older dates. If Yahoo cannot confirm freshness, the full pipeline retries. Automatic skips also skip news collection, including on exchange holidays. On-demand tickers use their separate 30-minute cache.
