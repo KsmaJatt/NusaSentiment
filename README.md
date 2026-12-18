@@ -1,5 +1,7 @@
 # NusaSentiment
 
+[![Code license MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **[Open the live dashboard on Streamlit](https://nusasentiment.streamlit.app/)**
 
 Indonesian-language Streamlit dashboard and reproducible Python research workflow for news tone and IDX volatility. Explore IHSG and a customizable watchlist starting with ten equities, compare rebased adjusted prices and returns, inspect individual headlines, and export paired five-session volatility forecasts. Compare price-only and sentiment-enhanced five-session direction probabilities in Lab Riset. Experimental research only.
@@ -57,3 +59,19 @@ Outside the scheduled universe, Streamlit requests daily Yahoo Finance prices an
 ## Adding IDX tickers locally
 
 Run `python catalog.py` on a fresh installation or choose the directory download in the sidebar. The local [IDX-Dataset](https://github.com/Pholenk/IDX-Dataset) snapshot by Bramanditya Adi Prabowo (ODbL) is historical. Type a name fragment, ticker or Yahoo .JK code, select the issuer and confirm. The directory is not a list of currently tradable equities. Only saved tickers are polled by the daily job. Local watch.db stores the selection. If Yahoo fails, the dashboard labels unadjusted archived closes and disables live research forecasts for that instrument. A known issuer without usable prices can still show news. New titles use lexical scores until the daily AI pass. Google News queries cover up to one year on first add, then seven days, subject to feed limits.
+
+## License
+
+Copyright (c) 2026 KsmaJatt. The original NusaSentiment source code and notebooks are available under the [MIT License](LICENSE). You may use, modify, and distribute the code, including commercially, provided you retain the copyright and permission notices in copies or substantial portions.
+
+### Third-party data and models
+
+The project license covers only our original work. The following materials have their own terms.
+
+| Material | License and attribution |
+| --- | --- |
+| [IDX-Dataset](https://github.com/Pholenk/IDX-Dataset) by Bramanditya Adi Prabowo | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The bundled [ticker and company name index](idx_names.json) is an extract distributed under the same license. Retain attribution and follow the share-alike requirements for derivative databases. |
+| [CNBC Indonesia stock news dataset](https://www.kaggle.com/datasets/triagungj/cnbc-indonesia-stock-news-sentiment-dataset) by Tri Agung J. | Kaggle lists [MIT](https://opensource.org/license/mit) for this dataset. We filter and deduplicate headlines and calculate our own sentiment scores. |
+| [IHSG news dataset, version 1](https://doi.org/10.17632/xtckdsgpzt.1) by Muhammad Bayu Anugrah Utama, Mendeley Data | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We normalize timestamps, deduplicate headlines, and add sentiment scores. Credit the creator, link the license, and indicate changes when sharing. |
+| [Financial IndoRoBERTa](https://huggingface.co/will702/indo-roBERTa-financial-sentiment-v2) by will702 | The model card lists [MIT](https://opensource.org/license/mit). We download the model weights separately. |
+| Yahoo Finance prices and news from Google News, ANTARA, and CNBC Indonesia | Provider terms and publisher rights apply. See the [yfinance usage notice](https://github.com/ranaroussi/yfinance#readme). Check permissions before redistributing market data or publisher content. |
